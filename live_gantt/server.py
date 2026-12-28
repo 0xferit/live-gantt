@@ -7,7 +7,6 @@ import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
-import re
 import select
 import socket
 from socketserver import TCPServer
@@ -39,20 +38,6 @@ SOURCE_RETRY_MESSAGE = "Session files could not be read completely. Retrying aut
 
 class _SourceUnavailable(Exception):
     pass
-
-
-def _favicon():
-    stylesheet = (STATIC / "style.css").read_text(encoding="utf-8")
-    done, running = (
-        re.search(rf"--{token}:\s*(#[0-9a-fA-F]+);", stylesheet).group(1)
-        for token in ("done", "running")
-    )
-    return (
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">'
-        f'<rect x="3" y="6" width="19" height="8" rx="2" fill="{done}"/>'
-        f'<rect x="11" y="18" width="18" height="8" rx="2" fill="{running}"/>'
-        '</svg>'
-    ).encode("utf-8")
 
 
 def encode_json(value):
@@ -361,7 +346,7 @@ class Handler(BaseHTTPRequestHandler):
             filename, content_type = STATIC_FILES[url.path]
             self._send((STATIC / filename).read_bytes(), content_type, head)
         elif url.path == "/favicon.ico":
-            self._send(_favicon(), "image/svg+xml", head)
+            self._send((STATIC / "icon.svg").read_bytes(), "image/svg+xml", head)
         elif url.path == "/api/lists":
             self._send(encode_json({"lists": self.server.monitor.lists()}),
                        "application/json; charset=utf-8", head)
