@@ -1,6 +1,7 @@
 """Suggest missing scheduling metadata after a successful TaskCreate."""
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -15,6 +16,7 @@ if __name__ == "__main__":
     require_supported_python()
 
 from live_gantt.freshness import SCHEDULING_FIELDS
+from live_gantt.reminders import reminders_wanted
 
 
 def main() -> None:
@@ -38,7 +40,7 @@ def main() -> None:
         if not isinstance(task_id, str) or not isinstance(subject, str):
             return
         missing = [field for field in SCHEDULING_FIELDS if metadata.get(field) is None]
-        if not missing:
+        if not missing or not reminders_wanted(os.environ):
             return
         fields = " and ".join(f"`{field}`" for field in missing)
         context = (

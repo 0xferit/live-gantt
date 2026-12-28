@@ -303,6 +303,26 @@ def _ready(record):
         return False
 
 
+def chart_in_use(*, directory=None):
+    """Report whether this account installed the service or runs a foreground server.
+
+    This is a cheap presence check for hooks and diagnostics, never proof of who owns a server:
+    only ``discover_server_url`` verifies an address. It takes no lock, so it cannot delay startup.
+    """
+    application = _application_directory(directory)
+    if (application / VERSION_FILENAME).is_file():
+        return True
+    try:
+        with _directory(application) as descriptor:
+            record = _read_record(descriptor) if descriptor is not None else None
+        if record is None:
+            return False
+        os.kill(record["pid"], 0)
+        return True
+    except (OSError, ValueError, UnicodeError):
+        return False
+
+
 def discover_server_url(*, directory=None):
     """Return a responsive current-user chart URL, or None if identity cannot be verified.
 

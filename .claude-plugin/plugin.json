@@ -4,7 +4,13 @@
   "displayName": "Live Gantt",
   "version": "1.0.0",
   "description": "A local, live Gantt chart of Claude Code tasks, agents, external runs, and milestone forecasts.",
-  "keywords": ["gantt", "tasks", "agents", "planning", "local"],
+  "keywords": [
+    "gantt",
+    "tasks",
+    "agents",
+    "planning",
+    "local"
+  ],
   "author": {
     "name": "Ferit",
     "email": "ferit@alkindi.pt",
@@ -12,5 +18,13 @@
   },
   "homepage": "https://github.com/0xferit/live-gantt",
   "license": "MIT OR Apache-2.0",
-  "repository": "https://github.com/0xferit/live-gantt"
+  "repository": "https://github.com/0xferit/live-gantt",
+  "userConfig": {
+    "reminders": {
+      "type": "boolean",
+      "title": "Plan reminders",
+      "description": "Once the chart is set up, remind Claude to keep task estimates and progress current. A stale plan can hold a turn open once every five minutes.",
+      "default": true
+    }
+  }
 }

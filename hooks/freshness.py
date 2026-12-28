@@ -3,6 +3,7 @@
 The hook reads the session's task files, its transcript's modification time and the run
 logs and processes those tasks declare. It writes only its own per-session state file
 under the plugin data directory, prints to the session and always exits successfully.
+It stays silent until the chart is in use and while the plugin's reminders option is off.
 """
 
 import json
@@ -24,6 +25,7 @@ if __name__ == "__main__":
 
 from live_gantt.freshness import assess
 from live_gantt.installation import installation_directory
+from live_gantt.reminders import reminders_wanted
 from live_gantt.sources import LIST_ID, SourceStore, default_root
 
 
@@ -133,7 +135,10 @@ def respond(event: object, now: datetime) -> dict | None:
 def main() -> None:
     """Answer one hook event on standard input; any failure leaves the session undisturbed."""
     try:
-        output = respond(json.load(sys.stdin), datetime.now(timezone.utc))
+        event = json.load(sys.stdin)
+        if not reminders_wanted(os.environ):
+            return
+        output = respond(event, datetime.now(timezone.utc))
         if output is not None:
             print(json.dumps(output))
     except Exception:

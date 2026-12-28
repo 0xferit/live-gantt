@@ -75,7 +75,19 @@ class EndpointCommandTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), f"Live Gantt: {expected}")
 
+    def test_open_command_says_when_the_chart_was_never_set_up(self):
+        result = subprocess.run(
+            [sys.executable, "-B", "-m", "live_gantt.python_support", "live_gantt.open"],
+            cwd=REPOSITORY, env=self.environment, text=True, capture_output=True,
+            timeout=PROCESS_WAIT_SECONDS, check=False,
+        )
+        self.assertEqual((result.returncode, result.stdout), (1, ""))
+        self.assertIn("not set up for this account yet", result.stderr)
+        self.assertNotIn("logs", result.stderr)
+
     def test_unavailable_open_command_reports_failure_without_success_url(self):
+        self.application.mkdir(parents=True)
+        (self.application / installation.VERSION_FILENAME).write_text("1.0.0")
         result = subprocess.run(
             [sys.executable, "-B", "-m", "live_gantt.python_support", "live_gantt.open"],
             cwd=REPOSITORY, env=self.environment, text=True, capture_output=True,
