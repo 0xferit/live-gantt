@@ -2,15 +2,15 @@
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "live-gantt",
   "displayName": "Live Gantt",
-  "version": "0.11.1",
+  "version": "0.11.2",
   "description": "A local, live Gantt chart of Claude Code tasks, agents, external runs, and milestone forecasts.",
   "keywords": ["gantt", "tasks", "agents", "planning", "local"],
   "author": {
-    "name": "al-Kindi",
+    "name": "Ferit",
     "email": "ferit@alkindi.pt",
-    "url": "https://alkindi.pt"
+    "url": "https://github.com/0xferit"
   },
-  "homepage": "https://github.com/alkindilabs/live-gantt",
+  "homepage": "https://github.com/0xferit/live-gantt",
   "license": "MIT OR Apache-2.0",
-  "repository": "https://github.com/alkindilabs/live-gantt"
+  "repository": "https://github.com/0xferit/live-gantt"
 }
