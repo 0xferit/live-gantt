@@ -17,6 +17,9 @@
     "url": "https://github.com/0xferit"
   },
   "homepage": "https://github.com/0xferit/live-gantt",
+  "documentationUrl": "https://github.com/0xferit/live-gantt/blob/main/docs/reference.md",
+  "supportUrl": "https://github.com/0xferit/live-gantt/issues",
+  "privacyPolicyUrl": "https://github.com/0xferit/live-gantt/blob/main/README.md#privacy",
   "license": "MIT OR Apache-2.0",
   "repository": "https://github.com/0xferit/live-gantt",
   "userConfig": {
