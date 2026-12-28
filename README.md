@@ -34,7 +34,15 @@ Installation copies the application out of the replaceable plugin cache into sta
 | macOS | `~/Library/Application Support/live-gantt` |
 | Linux | `$XDG_DATA_HOME/live-gantt`, or `~/.local/share/live-gantt` when unset |
 
-It records the installed version and registers a login service using your Python interpreter. The service runs at niceness 10 with low-priority input/output. Local task polling stops while the chart is closed, except for the last opened session, which keeps syncing for ten minutes after it was last read. A SessionStart hook refreshes and restarts an already installed service when the plugin version is newer. It does nothing when no installation exists, or the installed version is current or newer. Installing the plugin alone does not install the service.
+It records the installed version, registers a login service using your Python interpreter, and adds the optional `live-gantt-codex` command to `~/.local/bin`. The service runs at niceness 10 with low-priority input/output. Local task polling stops while the chart is closed, except for the last opened session, which keeps syncing for ten minutes after it was last read. A SessionStart hook refreshes and restarts an already installed service when the plugin version is newer. It does nothing when no installation exists, or the installed version is current or newer. Installing the plugin alone does not install the service.
+
+## Try it
+
+Three prompts to use in Claude Code once the plugin is installed:
+
+1. **Open the chart.** `/live-gantt:open` finds your running chart and gives you its address. On first use it explains the local service and asks before installing it.
+2. **Plan work you can follow.** "Plan the CSV export as tasks in an Implementation lane and a Documentation lane, with estimates, then start." Claude creates tasks with estimates, lanes and dependencies, and the chart forecasts when the milestone finishes.
+3. **Track a long-running process.** "Run the full integration suite in the background and attach it to the current task." Claude records the run's start, log and end on the task, and the chart shows whether it is live, silent or finished.
 
 ## Install without a plugin
 
@@ -65,6 +73,17 @@ By default, the server tries its saved port, then port 4791, then a free port as
 To require one specific port for this foreground process, pass `--port 4792`. An unavailable explicit port fails rather than selecting another. Stop it with Control-C. The `-B` flag prevents bytecode caches.
 
 ## Privacy
+
+Live Gantt reads your local session transcripts and task files so it can draw them. Those files contain your conversations; the chart shows session titles, first prompts, project paths, task text and agent activity taken from them. Everything stays on your computer: nothing is sent to al-Kindi, Anthropic or anyone else, and Live Gantt does not copy transcripts or build a profile from them.
+
+It keeps only these records of its own, until you delete them:
+
+| Record | Contents | Limit |
+| --- | --- | --- |
+| Freshness state, in the plugin data directory | When each session was last reminded | One small file per session |
+| Quota history, only if you opt in | Quota percentages, reset and observation times, session identifier | 512 records, one mebibyte |
+| Service files, in the application directory | The copied application, source locations, saved port | Replaced on update |
+| Browser local storage | View choices and past milestone forecasts | Cleared with the browser's site data |
 
 The chart runs locally. The server binds only IPv4 loopback and accepts only `127.0.0.1` and `localhost` Host headers with its port. It sends no cross-origin resource sharing headers; source text is rendered as text, not executable markup. There are no analytics or remote assets. It makes no outbound requests. Loopback is not user authentication: another local account able to reach the port can still request the chart.
 
@@ -262,7 +281,7 @@ Stop and unregister the per-user service from a checkout or plugin directory:
 ./scripts/uninstall.sh
 ```
 
-It stops the process and removes the service definition, copied application, recorded source configuration and installed-version marker. Removing the marker keeps the SessionStart hook from reinstalling a service you chose to remove. Logs, Claude Code files and the inactive endpoint record are retained; reinstalling can reuse the saved port. On macOS, logs are in the user's Library Logs directory; on Linux, use `journalctl --user -u live-gantt.service`.
+It stops the process and removes the service definition, copied application, recorded source configuration and installed-version marker. Removing the marker keeps the SessionStart hook from reinstalling a service you chose to remove. It also removes the `live-gantt-codex` command. Logs, freshness state, quota history, Claude Code files and the inactive endpoint record are retained; reinstalling can reuse the saved port. On macOS, logs are in the user's Library Logs directory; on Linux, use `journalctl --user -u live-gantt.service`.
 
 For a plugin installation, also run in Claude Code:
 
