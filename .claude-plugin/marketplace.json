@@ -6,7 +6,7 @@
     "email": "ferit@alkindi.pt",
     "url": "https://github.com/0xferit"
   },
-  "description": "Live Gantt: a local, live Gantt chart of Claude Code tasks, agents and milestone forecasts.",
+  "description": "Live Gantt: a local, live Gantt chart of Claude Code and Codex plans, agents and milestone forecasts.",
   "plugins": [
     {
       "name": "live-gantt",

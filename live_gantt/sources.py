@@ -9,6 +9,7 @@ import os
 import re
 import stat
 import threading
+from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
@@ -949,7 +950,17 @@ class SourceStore:
         elif _regular_stat(path) is not None and path in self._task_documents:
             document = deepcopy(self._task_documents[path])
             warnings.append("Using the last readable task state")
-        task_id = _task_id(document.get("id")) or path.stem
+        return self.normalize_task(document, path.parent, transcript.histories.get, warnings,
+                                   default_id=path.stem, readable=readable, updated=_modified(path))
+
+    def normalize_task(self, document: dict[str, Any], directory: Path,
+                       history_of: Callable[[str], _TaskHistory | None], warnings: list[str], *,
+                       default_id: str = "", readable: bool = True, updated: str | None = None) -> dict[str, Any]:
+        """Return the chart's task for one task document; both providers share this metadata contract.
+
+        Relative journal and log paths resolve against ``directory``. Problems are added to ``warnings``.
+        """
+        task_id = _task_id(document.get("id")) or default_id
         metadata = document.get("metadata", {})
         if not isinstance(metadata, dict):
             warnings.append("metadata must be an object")
@@ -968,20 +979,20 @@ class SourceStore:
             progress = 0
         milestone = self._text(metadata, "milestone", "", warnings) or DEFAULT_MILESTONE
         lane = self._text(metadata, "lane", milestone, warnings) or milestone
-        history = transcript.histories.get(task_id, _TaskHistory())
+        history = history_of(task_id) or _TaskHistory()
         return {
             "id": task_id, "subject": self._text(document, "subject", task_id, warnings),
             "description": self._text(document, "description", "", warnings),
             "activeForm": self._text(document, "activeForm", "", warnings), "status": status,
             "blocks": self._ids(document, "blocks", warnings), "blockedBy": self._ids(document, "blockedBy", warnings),
             "metadata": metadata, "weight": weight, "milestone": milestone, "lane": lane,
-            "progress": progress, "liveProgress": self._live(metadata, path.parent, warnings),
+            "progress": progress, "liveProgress": self._live(metadata, directory, warnings),
             "estimate": self._estimate(metadata, warnings), "created": _iso(history.created),
             "started": _iso(history.started), "ended": _iso(history.ended),
             "history": list(history.events), "warnings": warnings,
-            "readable": readable, "updatedAt": _modified(path),
+            "readable": readable, "updatedAt": updated,
             "agentIds": self._ids(metadata, "agents", warnings),
-            "runs": self._runs(metadata, path.parent, warnings),
+            "runs": self._runs(metadata, directory, warnings),
         }
 
     def _text(self, document: dict[str, Any], key: str, default: str, warnings: list[str]) -> str:

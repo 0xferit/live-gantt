@@ -4,17 +4,24 @@ Details behind the [README](../README.md): installation, data boundaries, every 
 
 ## Installation
 
-To update an existing installation:
+To update an existing installation in Claude Code:
 
 ```sh
 claude plugin update live-gantt@live-gantt
 ```
 
-If you installed from the Bench and Wrench marketplace instead, the plugin is `live-gantt@bench-and-wrench`, and that marketplace pins each release, so update with `claude plugin marketplace update bench-and-wrench` first.
+In Codex:
 
-Restart Claude Code to load the updated plugin. Its SessionStart hook updates an existing local service when the plugin version advances. For local development, use the checkout's path instead of `0xferit/live-gantt` when adding the marketplace.
+```sh
+codex plugin marketplace upgrade live-gantt
+codex plugin add live-gantt@live-gantt
+```
 
-The open command discovers and verifies the server belonging to your operating-system user, then gives you its current address. It also finds existing current-user services on the original port without requiring a reinstall. If the chart was never set up, Claude says so, explains the account-local installation and asks before running the installer. If a server exists but cannot be verified, Claude reports the diagnostic without giving an unverified address. The plugin's skill guides task planning; once the chart is in use, its TaskCreate hook reminds Claude when scheduling fields are missing, and its freshness hooks keep the plan from going stale (see [Freshness](#freshness)).
+If you installed from the Bench and Wrench marketplace instead, the plugin is `live-gantt@bench-and-wrench`, and that marketplace pins each release, so update with `claude plugin marketplace update bench-and-wrench` or `codex plugin marketplace upgrade bench-and-wrench` first.
+
+Restart Claude Code, or start a new Codex session, to load the updated plugin. Its SessionStart hook updates an existing local service when the plugin version advances. Codex runs that hook only after you trust it in `/hooks`; without it, ask Codex to set up Live Gantt again after an update. For local development, use the checkout's path instead of `0xferit/live-gantt` when adding the marketplace.
+
+The open command discovers and verifies the server belonging to your operating-system user, then gives you its current address. It also finds existing current-user services on the original port without requiring a reinstall. If the chart was never set up, the assistant says so, explains the account-local installation and asks before running the installer. If a server exists but cannot be verified, it reports the diagnostic without giving an unverified address. The plugin's skill guides task planning; once the chart is in use, its TaskCreate hook reminds Claude when scheduling fields are missing, and its freshness hooks keep the plan from going stale (see [Freshness](#freshness)).
 
 Installation copies the application out of the replaceable plugin cache into stable per-user storage:
 
@@ -67,7 +74,7 @@ The sources are Claude Code’s configuration directory and Codex’s local sess
 
 ## Compatibility
 
-The Claude adapter is tested with Claude Code **2.1.292**. The Codex adapter reads local session metadata, turn activity, cumulative token records and rate-limit snapshots. These task, transcript and subagent schemas are private implementation details, not a public, versioned application programming interface (API). A provider update can change them without notice. Codex titles use its local title index, then a recorded prompt or agent nickname, with the identifier as fallback. It shows activity without inventing a task plan. Task discovery and task history or agent association are likely to break first: expect missing sessions, missing actual start/end times or detached agents. Metadata warnings can identify individual invalid fields.
+The Claude adapter is tested with Claude Code **2.1.292** and the Codex adapter with Codex **0.180.0**. The Codex adapter reads local session metadata, published plans, turn activity, cumulative token records and rate-limit snapshots. These task, transcript and subagent schemas are private implementation details, not a public, versioned application programming interface (API). A provider update can change them without notice. Codex titles use its local title index, then a recorded prompt or agent nickname, with the identifier as fallback. It shows activity without inventing a task plan. Task discovery and task history or agent association are likely to break first: expect missing sessions, missing actual start/end times or detached agents. Metadata warnings can identify individual invalid fields.
 
 Report a compatibility problem as an issue with your provider and version, what is missing, and any warning text. Do not attach private transcripts. The invented-data [compatibility fixture](../tests/fixtures/claude-code-2.1.292) and [end-to-end test](../tests/test_compatibility.py) pin the observed file shapes and must be refreshed against each supported Claude Code release. [Codex boundary tests](../tests/test_codex.py) exercise invented session records rather than private transcripts.
 
@@ -141,6 +148,14 @@ The default timeline view is **12 h**, with now one quarter of the way across th
 
 Task rows show their names and current status. Tasks finished more than two hours ago fold into one summary row per lane and milestone (for example `Main · 12 done, 29 h`; a task without a milestone belongs to Main); select the summary to expand them. Select a task or workflow to open its details alongside the timeline, or below it on a narrow screen. Keyboard focus moves to the inspector's close button; **Escape** or **Close** returns focus to the selected work. Raw task metadata stays inside a disclosure. Connection age updates visually while assistive technology is notified only when connection state changes. Reduced-motion preferences are respected.
 
+## Plans in Codex
+
+Codex's built-in plan tool is off by default since version 0.152, records only a step and its status, and current models call it in a form Live Gantt does not read. When a readable native plan exists, its steps appear in a **Native plan** lane without estimates.
+
+For a full plan, the live-gantt skill has Codex run `live_gantt.plan` with every task as JSON. Tasks use the same fields as in Claude Code: status, prerequisites, estimate, lane, milestone, progress, agents and runs. The command rejects invalid values, lists what makes the plan stale, and prints the plan. Codex stores that output in the session transcript, and the newest publication replaces the native plan on the chart. The command writes nothing, opens no connection and works in Codex's read-only sandbox.
+
+Start, finish and progress times are the times of publication, so work that was never published while it ran has no recorded history. A plan holds at most 256 tasks and 65,536 characters.
+
 ## Freshness
 
 The chart is only useful if it is never silently out of date, so one set of rules judges every session, in [freshness.py](../live_gantt/freshness.py). A finding is reported when:
@@ -157,7 +172,9 @@ Completed tasks are checked only for rule 7; deleted tasks and task files that c
 
 Once the chart is in use, the plugin enforces the same rules with [its freshness hook](../hooks/freshness.py) on three events, and its [TaskCreate hook](../hooks/task_created.py) names a new task's missing `estimate` or `lane` straight away. In use means that the service is installed for your account or a foreground server is running. Until then these hooks print nothing.
 
-To turn both hooks off, set the plugin's **Plan reminders** option to false in `/config` or its options under `/plugin`; Claude Code then passes `CLAUDE_PLUGIN_OPTION_REMINDERS=false` to them. In a Codex host, set that variable in the environment that starts it. The chart still lists findings.
+To turn both hooks off, set the plugin's **Plan reminders** option to false in `/config` or its options under `/plugin`; Claude Code then passes `CLAUDE_PLUGIN_OPTION_REMINDERS=false` to them. The chart still lists findings.
+
+These two hooks act only on Claude Code tasks. In Codex, `live_gantt.plan` applies the same rules to each published plan and prints the findings; native Codex plans are not judged.
 
 | Event | Behaviour |
 | --- | --- |

@@ -2,14 +2,15 @@
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "live-gantt",
   "displayName": "Live Gantt",
-  "version": "1.0.0",
-  "description": "A local, live Gantt chart of Claude Code tasks, agents, external runs, and milestone forecasts.",
+  "version": "1.1.0",
+  "description": "A local, live Gantt chart of Claude Code and Codex plans, agents, external runs, and milestone forecasts.",
   "keywords": [
     "gantt",
     "tasks",
     "agents",
     "planning",
-    "local"
+    "local",
+    "codex"
   ],
   "author": {
     "name": "Ferit",

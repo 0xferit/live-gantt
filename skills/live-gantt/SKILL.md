@@ -1,17 +1,36 @@
 ---
 name: live-gantt
-description: Use when creating or updating Claude Code tasks with TaskCreate or TaskUpdate for work spanning more than a few steps, or when starting background agents or external runs that belong to a task.
+description: Plan multi-step work so Live Gantt can chart and forecast it, in Claude Code or Codex. Use when creating or updating a plan of more than a few steps, or when starting background agents or external runs that belong to a task.
 ---
 
 # Live Gantt task planning
 
-Use Claude Code's task list as the plan. Create tasks with an estimate and lane so Live Gantt can schedule them, then keep status, progress, agent assignments and external runs current through TaskUpdate. Read the tool's current schema before calling it; the examples below describe tool inputs.
+Give every task an estimate and a lane so Live Gantt can schedule it, then keep status, progress, agent assignments and external runs current. How you record the plan depends on where you are running:
 
-To open the chart, use `/live-gantt:open` and give the user the address returned by its shared discovery command. The service selects an available port, so do not assume port 4791. Discovery verifies the current operating-system user's server without requesting provider data. Sources and discovery do not combine local accounts; loopback access is not user authentication.
+- **Claude Code:** use the task list, with TaskCreate and TaskUpdate. Read the tool's current schema before calling it.
+- **Codex:** publish the plan with Live Gantt's plan command, described in [Codex: publish the plan](#codex-publish-the-plan). Codex's own plan tool has no place for estimates.
+
+The metadata contract, freshness rules and examples below apply to both. To open the chart, use the `open` skill of this plugin: `/live-gantt:open` in Claude Code, `$live-gantt:open` in Codex.
+
+## Codex: publish the plan
+
+Skip this section in Claude Code. Run this from the plugin root, the folder two levels above this file, with the whole plan as one single-quoted argument:
+
+```sh
+cd "PLUGIN_ROOT" && python3 -B -m live_gantt.python_support live_gantt.plan '{"tasks":[{"id":"1","subject":"Build the export","status":"in_progress","metadata":{"estimate":{"low":1,"likely":2,"high":4},"lane":"Implementation","progress":25}},{"id":"2","subject":"Check the export","status":"pending","blockedBy":["1"],"metadata":{"estimate":{"low":0.25,"likely":0.5,"high":1},"lane":"Implementation"}}]}'
+```
+
+- Send every task each time, finished ones included. Each publication replaces the last one. Keep each task's `id`.
+- A task needs `id`, `subject` and `status` (`pending`, `in_progress` or `completed`). `description`, `blockedBy` and `metadata` are optional; `metadata` follows the contract below.
+- Write an apostrophe inside the text as `\u0027`, and give `log` and `journal` as absolute paths.
+- The command checks the plan and prints it. Codex keeps that output in the session's own transcript, where the chart reads it. It writes no files and works inside the sandbox, so do not request escalated permissions. Do not pipe or shorten its output.
+- If it says the plan was not published, or lists things to fix, correct them and publish again.
+- Publish when the plan is first agreed, when a task starts or finishes, when progress or an estimate changes, and when an agent or external run starts or ends. Dates on the chart come from when you publish, so publish as it happens.
+- For `agents`, use the thread identifiers of the agents you started, when Codex gives them to you.
 
 ## Task metadata contract
 
-Agents write these fields through Claude Code's task metadata. Live Gantt never modifies tasks or transcripts. Unknown metadata keys do not affect scheduling. Malformed known values produce a warning on that task and fall back independently, so one bad field does not hide the session.
+Agents write these fields as task metadata. Live Gantt never modifies tasks or transcripts. Unknown metadata keys do not affect scheduling. Malformed known values produce a warning on that task and fall back independently, so one bad field does not hide the session.
 
 | Field | Contract |
 | --- | --- |
@@ -25,7 +44,7 @@ Agents write these fields through Claude Code's task metadata. Live Gantt never 
 | `agents` | Update after starting background agents that belong to this task. List of subagent identifiers, without the `agent-` filename prefix or file suffix; workflow agents' identifiers work too. Matching agents become thin bars under the task. Unassigned agents remain in the Agents lane, and unassigned workflow agents under their workflow run. |
 | `runs` | Update when an external process starts or ends. List of objects with a text `label`, International Organization for Standardization (ISO) 8601 `started`, `ended` timestamp or `null`, `log` path or `null`, and an optional positive integer `pid` of the process. The end cannot precede the start. A null end means live; the log modification time provides the last activity. |
 
-`blockedBy` belongs to the task itself, not its metadata. It is a list of prerequisite task identifiers. Set dependencies with `TaskUpdate(addBlockedBy=[...])`. Work in one lane is serialized in task identifier order; explicit blockers express dependencies across lanes. Add blockers before starting dependent work. Missing blockers and dependency cycles prevent forecasting.
+`blockedBy` belongs to the task itself, not its metadata. It is a list of prerequisite task identifiers. In Claude Code, set dependencies with `TaskUpdate(addBlockedBy=[...])`; in Codex, list them in `blockedBy`. Work in one lane is serialized in task identifier order; explicit blockers express dependencies across lanes. Add blockers before starting dependent work. Missing blockers and dependency cycles prevent forecasting.
 
 Journal and log paths may be absolute, begin with `~`, or be relative to the task list directory. No shell or environment-variable expansion is performed. Missing journals or logs produce warnings. ISO 8601 timestamps without an offset are treated as Coordinated Universal Time (UTC).
 
@@ -72,11 +91,11 @@ The plan must never be silently stale. Live Gantt reports a finding when:
 6. a run's `started` or `ended` is more than 5 minutes after the current time: record observed times in UTC, not planned or local ones;
 7. a completed task has a run without `ended`: close every run before marking its task completed.
 
-Once the chart is set up, a Stop hook blocks the end of a turn while findings exist (at most once per 5 minutes), and prompts and tool calls carry a reminder. The user can turn these off with the plugin's Plan reminders option; never change it for them unasked. Fix each finding with TaskUpdate: set the missing fields, record real progress, or close a run that finished, failed or hung by setting its `ended` time. Updating progress only to silence a reminder makes the chart lie; record what was observed.
+In Claude Code, once the chart is set up, a Stop hook blocks the end of a turn while findings exist (at most once per 5 minutes), and prompts and tool calls carry a reminder. The user can turn these off with the plugin's Plan reminders option; never change it for them unasked. In Codex, the plan command lists findings when you publish. Fix each finding with TaskUpdate or a new publication: set the missing fields, record real progress, or close a run that finished, failed or hung by setting its `ended` time. Updating progress only to silence a reminder makes the chart lie; record what was observed.
 
 ## Two parallel lanes
 
-Plan a release in an Implementation lane and a Documentation lane. The first two tasks can run in parallel; the final check joins both lanes. Use the identifiers returned by TaskCreate in subsequent calls, rather than assuming these example identifiers.
+Plan a release in an Implementation lane and a Documentation lane. The first two tasks can run in parallel; the final check joins both lanes. The steps show Claude Code's tools; in Codex, publish the same tasks and metadata in one plan. Use the identifiers returned by TaskCreate in subsequent calls, rather than assuming these example identifiers.
 
 1. TaskCreate for the implementation, returned as task `1`:
 
@@ -122,7 +141,7 @@ If an agent runs the implementation, set task `1`'s `agents` to its returned sub
 
 ## Record and close an external run
 
-Before starting a process that belongs to task `3`, mark the task in progress. After launch, record the actual start time, an informative label and, if available, its log with TaskUpdate:
+Before starting a process that belongs to task `3`, mark the task in progress. After launch, record the actual start time, an informative label and, if available, its log with TaskUpdate, or in the next published plan:
 
 ```json
 {

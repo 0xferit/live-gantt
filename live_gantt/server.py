@@ -163,7 +163,8 @@ class Monitor:
                     raise _SourceUnavailable()
                 runtime = raw.pop("_runtime", {})
                 self.runtime_states[list_id] = runtime
-                freshness = assess(raw["tasks"] if provider == "claude" else [],
+                planned = raw.pop("_published", provider == "claude")
+                freshness = assess(raw["tasks"] if planned else [],
                                    parse_time(raw["transcriptUpdatedAt"]), now)
                 digest = fingerprint({"source": raw, "runtime": runtime, "freshness": _verdict(freshness),
                                       "usage": self.usage_model[0] if self.usage_model else None})
