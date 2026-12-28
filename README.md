@@ -74,7 +74,7 @@ To require one specific port for this foreground process, pass `--port 4792`. An
 
 ## Privacy
 
-Live Gantt reads your local session transcripts and task files so it can draw them. Those files contain your conversations; the chart shows session titles, first prompts, project paths, task text and agent activity taken from them. Everything stays on your computer: nothing is sent to al-Kindi, Anthropic or anyone else, and Live Gantt does not copy transcripts or build a profile from them.
+Live Gantt reads your local session transcripts and task files so it can draw them. Those files contain your conversations; the chart shows session titles, first prompts, project paths, task text and agent activity taken from them. Everything stays on your computer: nothing is sent to the author, Anthropic or anyone else, and Live Gantt does not copy transcripts or build a profile from them.
 
 It keeps only these records of its own, until you delete them:
 
@@ -296,4 +296,4 @@ Removing the plugin alone does not unregister the service. Foreground-only use n
 
 Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or [MIT licence](LICENSE-MIT) at your option.
 
-Made by al-Kindi (https://alkindi.pt)
+Made by Ferit, as part of [Ferit's Bench and Wrench](https://bench-and-wrench.0xferit.workers.dev/)
