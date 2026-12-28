@@ -196,7 +196,7 @@ The page uses read-only Hypertext Transfer Protocol (HTTP) endpoints:
 | `/api/version` | `{ "version": "0.6.3" }`: the release of the running service, read from its installed plugin manifest, or `null` when that manifest is unreadable. |
 | `/events?list=ID` | Server-Sent Events (SSE): initial and changed `state`, `lists` and `usage`, and a `heartbeat` event plus comment every 15 seconds. A removed session emits `missing`. |
 | `/events/usage` | Initial and changed `usage` and `lists`, plus heartbeats, without requiring a selected session. |
-| `/favicon.ico` | Inline Scalable Vector Graphics (SVG) Gantt icon using the page's color tokens. |
+| `/favicon.ico` | The Live Gantt icon, a tape measure, as Scalable Vector Graphics (SVG). |
 
 Each usage provider has `provider`, `status` (`available`, `stale` or `unavailable`), `sourceId`, `windows` and `message`. Each window has `id`, `bucketId`, `label`, `windowMinutes`, `usedPercent`, `resetsAt`, `capturedAt`, `observedAt`, `measuredAt`, `freshnessBasis`, `stale` and `forecast`. `capturedAt` is the latest capture supporting the reading. `observedAt` is its first report. `sourceId` identifies the newest observation's session. `measuredAt` is supplied only when a native provider measurement time is known. `freshnessBasis` is `provider_measurement`, `recorded_change` or `unknown`. Forecasts have `status`, `exhaustsAt`, `basis` and `sampleSeconds`; status is `predicted`, `reached`, `resets_first`, `insufficient_history`, `no_observed_pace`, `stale` or `unavailable`. Basis is `recorded_changes` or `null`. No finite forecast means `exhaustsAt: null`, never infinity. Dates are ISO 8601 strings in Coordinated Universal Time (UTC); missing dates, durations and token values are `null`.
 

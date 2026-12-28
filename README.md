@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/logo-on-dark.svg">
+  <img src="docs/logo-on-light.svg" alt="Live Gantt, from Ferit's Bench and Wrench" height="72">
+</picture>
+
 # Live Gantt
 
 Live Gantt turns the plan in a Claude Code or Codex session into a live timeline in your browser. You can see what is running, what is waiting on what, which agents are working, and when each milestone is likely to finish. It reads files already on your computer and sends nothing anywhere.
