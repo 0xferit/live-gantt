@@ -10,7 +10,7 @@ import stat
 import subprocess
 import uuid
 
-from .liveness import PS
+from .liveness import PS, inspection_environment
 
 
 RUNTIME_DIRECTORY = "codex-runtimes"
@@ -43,7 +43,7 @@ def _process_starts(pids):
         raise ValueError("Invalid native process")
     result = subprocess.run([PS, "-o", "pid=,uid=,lstart=", "-p", ",".join(map(str, sorted(pids)))],
                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                            env={**os.environ, "LC_ALL": "C"}, text=True, timeout=_PROCESS_SECONDS, check=False)
+                            env=inspection_environment(), text=True, timeout=_PROCESS_SECONDS, check=False)
     if result.returncode or len(result.stdout) > _PROCESS_OUTPUT_BYTES:
         raise ValueError("Unverifiable native processes")
     bindings = {}

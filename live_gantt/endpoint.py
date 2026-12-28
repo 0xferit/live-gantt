@@ -17,7 +17,7 @@ import time
 import uuid
 
 from .installation import installation_directory, service_identifier, VERSION_FILENAME
-from .liveness import LSOF, PS, run_command
+from .liveness import LSOF, PS, inspection_environment, run_command
 
 
 DEFAULT_PORT = 4791
@@ -136,7 +136,7 @@ def _write_record(directory, record):
 
 
 def _command(arguments, deadline):
-    result = run_command(arguments, environment={**os.environ, "LC_ALL": "C", "TZ": "UTC"},
+    result = run_command(arguments, environment={**inspection_environment(), "TZ": "UTC"},
                          deadline=deadline)
     return result.returncode, result.stdout.decode("utf-8")
 
@@ -300,6 +300,26 @@ def _ready(record):
                 status = bytes(headers).partition(b"\r\n")[0].split(b" ", HTTP_STATUS_FIELD_COUNT - 1)
                 return (len(status) == HTTP_STATUS_FIELD_COUNT
                         and status[0] in {b"HTTP/1.1", b"HTTP/1.0"} and status[1] == HTTP_SUCCESS_STATUS)
+        return False
+
+
+def chart_in_use(*, directory=None):
+    """Report whether this account installed the service or runs a foreground server.
+
+    This is a cheap presence check for hooks and diagnostics, never proof of who owns a server:
+    only ``discover_server_url`` verifies an address. It takes no lock, so it cannot delay startup.
+    """
+    application = _application_directory(directory)
+    if (application / VERSION_FILENAME).is_file():
+        return True
+    try:
+        with _directory(application) as descriptor:
+            record = _read_record(descriptor) if descriptor is not None else None
+        if record is None:
+            return False
+        os.kill(record["pid"], 0)
+        return True
+    except (OSError, ValueError, UnicodeError):
         return False
 
 

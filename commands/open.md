@@ -10,7 +10,19 @@ cd "${CLAUDE_PLUGIN_ROOT}" && python3 -B -m live_gantt.python_support live_gantt
 
 On success it prints `Live Gantt: http://127.0.0.1:PORT`. Give the user that address to open in their browser; do not assume a fixed port. The command selects a supported Python before loading the application, verifies listener ownership and checks the page without requesting provider data. It can discover an existing current-user service on the original port without reinstalling it.
 
-On failure, report the diagnostic without claiming the server is absent: discovery may also be unable to verify its ownership or readiness. Never offer an unverified address. If the user wants setup, explain that installation copies the application into a stable per-user data directory, records its version, and registers and starts a login service using launchd on macOS or a systemd user service on Linux. It also adds an optional `live-gantt-codex` command to `~/.local/bin` for monitoring isolated Codex terminal sessions. The service reads local Claude Code and Codex session files to draw the chart and sends nothing off the computer. It uses Python 3.11 or later, requires no administrator access or dependencies, and serves only on loopback. The service chooses an available port and saves its address in private per-user storage. Once installed, a newer plugin version refreshes that copy at session start. An existing installation is refreshed and restarted by the same installer.
+The command can fail in two ways:
+
+- **It says the chart is not set up for this account yet.** This is normal on first use, not an error. Tell the user so in one sentence, describe setup as below and offer to do it.
+- **It says no running server could be verified.** A copy is installed or running, but its ownership or readiness could not be confirmed. Report the diagnostic without claiming the server is absent, and never offer an unverified address. Offer to run the installer again, which refreshes and restarts an existing installation.
+
+Describe setup in a few plain sentences covering these facts:
+
+- It copies the application into a stable per-user data directory and starts it as a login service, using launchd on macOS or a systemd user service on Linux.
+- It needs Python 3.11 or later, no administrator access and no other dependencies.
+- The service reads local Claude Code and Codex session files to draw the chart and sends nothing off the computer. It serves only on this computer, on a port it chooses and remembers.
+- It adds an optional `live-gantt-codex` command to `~/.local/bin` for monitoring isolated Codex terminal sessions.
+- Newer plugin versions refresh the installed copy at session start.
+- Once set up, the plugin reminds Claude to keep task estimates and progress current, and can hold a turn open for a stale plan at most once every five minutes. The Plan reminders option turns this off.
 
 Discovery and provider sources remain separate for each operating-system user. Loopback is not user authentication.
 

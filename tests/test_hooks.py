@@ -2,6 +2,7 @@ from datetime import datetime, timedelta, timezone
 import json
 import os
 import platform
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -9,6 +10,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from live_gantt.endpoint import account_server
+from live_gantt.installation import VERSION_FILENAME, installation_directory
 from live_gantt.python_support import MINIMUM_PYTHON, NEWER_PYTHONS
 
 
@@ -16,18 +19,42 @@ REPOSITORY = Path(__file__).resolve().parents[1]
 HOOKS = REPOSITORY / "hooks"
 
 
+def mark_installed(home, environment):
+    directory = installation_directory(platform.system(), home, environment)
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / VERSION_FILENAME).write_text("1.0.0")
+    return directory
+
+
 class TaskCreatedHookTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        home = Path(self.temporary.name)
+        self.environment = {**os.environ, "HOME": str(home), "XDG_DATA_HOME": str(home / "xdg")}
+        self.environment.pop("CLAUDE_PLUGIN_OPTION_REMINDERS", None)
+        self.installed = mark_installed(home, self.environment)
+
     def run_hook(self, document):
         result = subprocess.run(
             [sys.executable, "-B", str(HOOKS / "task_created.py")],
             input=document,
             text=True,
             capture_output=True,
+            env=self.environment,
             check=False,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stderr, "")
         return result.stdout
+
+    def test_silent_until_the_chart_is_set_up(self):
+        (self.installed / VERSION_FILENAME).unlink()
+        self.assertEqual(self.run_hook(self.task_created({})), "")
+
+    def test_silent_when_reminders_are_off(self):
+        self.environment["CLAUDE_PLUGIN_OPTION_REMINDERS"] = "false"
+        self.assertEqual(self.run_hook(self.task_created({})), "")
 
     def task_created(self, metadata):
         return json.dumps({
@@ -87,6 +114,22 @@ class TaskCreatedHookTests(unittest.TestCase):
         for document in documents:
             with self.subTest(document=document):
                 self.assertEqual(self.run_hook(document), "")
+
+
+class HookCacheTests(unittest.TestCase):
+    def test_registered_hooks_leave_no_bytecode_in_the_plugin_directory(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            plugin = Path(temporary) / "plugin"
+            for name in ("hooks", "live_gantt"):
+                shutil.copytree(REPOSITORY / name, plugin / name, ignore=shutil.ignore_patterns("__pycache__"))
+            environment = {**os.environ, "HOME": temporary, "XDG_DATA_HOME": temporary}
+            environment.pop("PYTHONDONTWRITEBYTECODE", None)
+            for hook in ("task_created", "freshness", "session_start"):
+                with self.subTest(hook=hook):
+                    result = subprocess.run([sys.executable, str(plugin / "hooks" / f"{hook}.py")], input="{}",
+                                            text=True, capture_output=True, env=environment, check=False)
+                    self.assertEqual((result.returncode, result.stderr), (0, ""))
+            self.assertEqual(list(plugin.rglob("__pycache__")), [])
 
 
 class SessionStartHookTests(unittest.TestCase):
@@ -208,6 +251,8 @@ class FreshnessHookTests(unittest.TestCase):
         self.write_task({"estimate": {"low": 1, "likely": 2, "high": 3}, "lane": "Build"})
         self.environment = {**os.environ, "HOME": str(self.root), "XDG_DATA_HOME": str(self.root / "xdg"),
                             "CLAUDE_CONFIG_DIR": str(self.config), "CLAUDE_PLUGIN_DATA": str(self.data)}
+        self.environment.pop("CLAUDE_PLUGIN_OPTION_REMINDERS", None)
+        self.installed = mark_installed(self.root, self.environment)
 
     def write_task(self, metadata, status="in_progress"):
         (self.task_dir / "1.json").write_text(json.dumps({
@@ -249,6 +294,29 @@ class FreshnessHookTests(unittest.TestCase):
         self.assertIn("live-gantt skill", output["reason"])
         self.assertEqual(self.run_hook(self.event("Stop", stop_hook_active=False)), "")
         self.assertEqual(self.sources_snapshot(), before)
+
+    def reminding_events(self):
+        return (self.event("Stop", stop_hook_active=False), self.event("UserPromptSubmit", prompt="Next"),
+                self.event("PostToolUse", tool_name="Bash", tool_input={}, tool_response={}))
+
+    def test_every_event_is_silent_until_the_chart_is_set_up(self):
+        (self.installed / VERSION_FILENAME).unlink()
+        for event in self.reminding_events():
+            self.assertEqual(self.run_hook(event), "")
+        self.assertFalse(self.data.exists())
+
+    def test_the_reminders_option_turns_every_event_off_and_on(self):
+        for value, reminds in (("false", False), ("true", True)):
+            environment = {**self.environment, "CLAUDE_PLUGIN_OPTION_REMINDERS": value}
+            for event in self.reminding_events():
+                with self.subTest(value=value, event=event):
+                    self.assertEqual(bool(self.run_hook(event, environment)), reminds)
+
+    def test_a_running_foreground_server_counts_as_set_up(self):
+        (self.installed / VERSION_FILENAME).unlink()
+        with account_server(self.config, directory=self.installed, codex_root=self.root / "codex",
+                            usage_root=self.root / "usage"):
+            self.assertTrue(self.run_hook(self.event("Stop", stop_hook_active=False)))
 
     def test_stop_blocks_again_once_the_cooldown_has_passed(self):
         from hooks.freshness import BLOCK_COOLDOWN_MINUTES
@@ -320,7 +388,7 @@ class FreshnessHookTests(unittest.TestCase):
 
     def test_hooks_are_registered_for_stop_prompts_and_every_tool(self):
         registration = json.loads((HOOKS / "hooks.json").read_text())["hooks"]
-        command = 'python3 -B "${CLAUDE_PLUGIN_ROOT}/hooks/freshness.py"'
+        command = 'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/freshness.py"'
         for event, matcher in (("Stop", None), ("UserPromptSubmit", None), ("PostToolUse", "*")):
             with self.subTest(event=event):
                 entries = [entry for entry in registration[event]
@@ -389,6 +457,8 @@ class OlderPythonHookTests(unittest.TestCase):
                      **fields}
             environment = {**os.environ, "HOME": str(root), "XDG_DATA_HOME": str(root / "xdg"),
                            "CLAUDE_CONFIG_DIR": str(root / "claude"), "CLAUDE_PLUGIN_DATA": str(root / "data")}
+            environment.pop("CLAUDE_PLUGIN_OPTION_REMINDERS", None)
+            mark_installed(root, environment)
             result = subprocess.run([python, "-B", str(HOOKS / hook)], input=json.dumps(event), text=True,
                                     capture_output=True, env=environment, check=False)
             return result.returncode, result.stdout, result.stderr

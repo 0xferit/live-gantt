@@ -72,7 +72,7 @@ The plan must never be silently stale. Live Gantt reports a finding when:
 6. a run's `started` or `ended` is more than 5 minutes after the current time: record observed times in UTC, not planned or local ones;
 7. a completed task has a run without `ended`: close every run before marking its task completed.
 
-A Stop hook blocks the end of a turn while findings exist (at most once per 5 minutes), and prompts and tool calls carry a reminder. Fix each finding with TaskUpdate: set the missing fields, record real progress, or close a run that finished, failed or hung by setting its `ended` time. Updating progress only to silence a reminder makes the chart lie; record what was observed.
+Once the chart is set up, a Stop hook blocks the end of a turn while findings exist (at most once per 5 minutes), and prompts and tool calls carry a reminder. The user can turn these off with the plugin's Plan reminders option; never change it for them unasked. Fix each finding with TaskUpdate: set the missing fields, record real progress, or close a run that finished, failed or hung by setting its `ended` time. Updating progress only to silence a reminder makes the chart lie; record what was observed.
 
 ## Two parallel lanes
 

@@ -31,6 +31,7 @@ READ_BYTES = 8192
 DARWIN_FLOCK = struct.Struct("@qqihh")
 PS = "/bin/ps"
 LSOF = "/usr/sbin/lsof"
+INSPECTION_PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
 UNKNOWN_DETAIL = "Session liveness could not be verified."
 ALIVE_DETAIL = "Native session ownership is verified; this does not prove responsiveness or progress."
 EXITED_DETAIL = "The process previously associated with this session has exited or its identity changed."
@@ -106,6 +107,11 @@ def _terminate(process):
         except ProcessLookupError:
             pass
         process.wait(timeout=PROCESS_EXIT_SECONDS)
+
+
+def inspection_environment():
+    """The variables a process-inspection command needs; nothing from the user's environment is passed on."""
+    return {"PATH": INSPECTION_PATH, "LC_ALL": "C"}
 
 
 def run_command(command, *, environment, deadline):
@@ -250,9 +256,7 @@ class LivenessStore:
     def _output(self, command, deadline):
         if time.monotonic() >= deadline:
             raise subprocess.TimeoutExpired(command, INSPECTION_SECONDS)
-        environment = dict(os.environ)
-        environment.update(LC_ALL="C", TZ="UTC")
-        result = self._command(command, environment=environment, deadline=deadline)
+        result = self._command(command, environment={**inspection_environment(), "TZ": "UTC"}, deadline=deadline)
         output = result.stdout
         if not isinstance(output, (bytes, str)) or len(output) > MAX_COMMAND_BYTES:
             raise ValueError("Unverifiable process inspection output")
