@@ -43,11 +43,11 @@ Start a new Codex session, then enter:
 $live-gantt:open
 ```
 
-Codex asks before it runs the command outside its sandbox. Allow it, because the sandbox hides the chart's local server. Codex may also ask you to review the plugin's hooks; you can do that in `/hooks`. Trusting them lets each session show the chart's address and keep the installed copy up to date.
+Codex gives you the setup command to run in a terminal. It prints the chart's address when it finishes. If you have already set up the chart, the command shows its address. Codex may also ask you to review the plugin's hooks; you can do that in `/hooks`. Trusting them lets each session show the chart's address and keep the installed copy up to date.
 
 ### What setup does
 
-The first time, the assistant explains setup and asks before going ahead. Setup copies the application into your user data directory, starts it as a login service, and adds an optional `live-gantt-codex` command to `~/.local/bin`. It needs no administrator access. After that, the same command gives you the address of your chart.
+The first time, the assistant explains setup. Claude Code asks before going ahead; Codex leaves running the installer to you. Setup copies the application into your user data directory, starts it as a login service, and adds an optional `live-gantt-codex` command to `~/.local/bin`. It needs no administrator access. After that, the same command gives you the address of your chart.
 
 Installing the plugin alone does not start the service or show any reminders. For updates, other ways to install and what setup writes, see [Installation](docs/reference.md#installation).
 

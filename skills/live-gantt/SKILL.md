@@ -23,7 +23,7 @@ cd "PLUGIN_ROOT" && python3 -B -m live_gantt.python_support live_gantt.plan '{"t
 - Send every task each time, finished ones included. Each publication replaces the last one. Keep each task's `id`.
 - A task needs `id`, `subject` and `status` (`pending`, `in_progress` or `completed`). `description`, `blockedBy` and `metadata` are optional; `metadata` follows the contract below.
 - Write an apostrophe inside the text as `\u0027`, and give `log` and `journal` as absolute paths.
-- The command checks the plan and prints it. Codex keeps that output in the session's own transcript, where the chart reads it. It writes no files and works inside the sandbox, so do not request escalated permissions. Do not pipe or shorten its output.
+- The command checks the plan and prints it. Codex keeps that output in the session's own transcript, where the chart reads it. It writes no files and needs no extra access. Do not pipe or shorten its output.
 - If it says the plan was not published, or lists things to fix, correct them and publish again.
 - Publish when the plan is first agreed, when a task starts or finishes, when progress or an estimate changes, and when an agent or external run starts or ends. Dates on the chart come from when you publish, so publish as it happens.
 - For `agents`, use the thread identifiers of the agents you started, when Codex gives them to you.

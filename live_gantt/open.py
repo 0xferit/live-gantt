@@ -10,14 +10,14 @@ NOT_SET_UP = ("The Live Gantt chart is not set up for this account yet. "
               "no administrator access is needed.")
 UNVERIFIED = ("No running Live Gantt server could be verified for this account. "
               "Check its installation and service logs.")
-SANDBOXED = ("Codex's sandbox hides local servers, so this command cannot tell whether Live Gantt is running. "
-             "Run it again outside the sandbox.")
+INSIDE_CODEX = ("This command cannot check for a running chart from inside Codex. "
+                "Ask the user to run it in a terminal.")
 SANDBOX_VARIABLE = "CODEX_SANDBOX_NETWORK_DISABLED"
 
 
 def _diagnostic():
     if os.environ.get(SANDBOX_VARIABLE) == "1":
-        return SANDBOXED
+        return INSIDE_CODEX
     return UNVERIFIED if chart_in_use() else NOT_SET_UP
 
 
