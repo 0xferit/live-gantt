@@ -43,7 +43,7 @@ Start a new Codex session, then enter:
 $live-gantt:open
 ```
 
-Codex gives you a command to run in your own terminal, because Codex's sandbox cannot see the chart's local server. The command prints the chart's address. Codex may also ask you to review the plugin's hooks; you can do that in `/hooks`. Trusting them lets each session show the chart's address and keep the installed copy up to date.
+Codex gives you the setup command to run in a terminal. It prints the chart's address when it finishes. If you have already set up the chart, the command shows its address. Codex may also ask you to review the plugin's hooks; you can do that in `/hooks`. Trusting them lets each session show the chart's address and keep the installed copy up to date.
 
 ### What setup does
 
