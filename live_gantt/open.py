@@ -11,7 +11,7 @@ NOT_SET_UP = ("The Live Gantt chart is not set up for this account yet. "
 UNVERIFIED = ("No running Live Gantt server could be verified for this account. "
               "Check its installation and service logs.")
 SANDBOXED = ("Codex's sandbox hides local servers, so this command cannot tell whether Live Gantt is running. "
-             "Run it again outside the sandbox.")
+             "Ask the user to run it in their own terminal.")
 SANDBOX_VARIABLE = "CODEX_SANDBOX_NETWORK_DISABLED"
 
 

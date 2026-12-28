@@ -86,14 +86,14 @@ class EndpointCommandTests(unittest.TestCase):
         self.assertIn("not set up for this account yet", result.stderr)
         self.assertNotIn("logs", result.stderr)
 
-    def test_open_command_inside_the_codex_sandbox_asks_to_leave_it(self):
+    def test_open_command_inside_the_codex_sandbox_refers_to_the_users_terminal(self):
         result = subprocess.run(
             [sys.executable, "-B", "-m", "live_gantt.python_support", "live_gantt.open"],
             cwd=REPOSITORY, env={**self.environment, "CODEX_SANDBOX_NETWORK_DISABLED": "1"}, text=True,
             capture_output=True, timeout=PROCESS_WAIT_SECONDS, check=False,
         )
         self.assertEqual((result.returncode, result.stdout), (1, ""))
-        self.assertIn("outside the sandbox", result.stderr)
+        self.assertIn("own terminal", result.stderr)
         self.assertNotIn("not set up", result.stderr)
 
     def test_unavailable_open_command_reports_failure_without_success_url(self):
