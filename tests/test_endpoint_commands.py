@@ -31,6 +31,7 @@ class EndpointCommandTests(unittest.TestCase):
                             "XDG_CONFIG_HOME": str(self.home / "config"),
                             "CLAUDE_CONFIG_DIR": str(self.home / "claude"),
                             "CODEX_HOME": str(self.home / "codex")}
+        self.environment.pop("CODEX_SANDBOX_NETWORK_DISABLED", None)
         self.application = installation.installation_directory(platform.system(), self.home, self.environment)
 
     def start(self, arguments, cwd=REPOSITORY, environment=None):
@@ -84,6 +85,16 @@ class EndpointCommandTests(unittest.TestCase):
         self.assertEqual((result.returncode, result.stdout), (1, ""))
         self.assertIn("not set up for this account yet", result.stderr)
         self.assertNotIn("logs", result.stderr)
+
+    def test_open_command_inside_the_codex_sandbox_asks_to_leave_it(self):
+        result = subprocess.run(
+            [sys.executable, "-B", "-m", "live_gantt.python_support", "live_gantt.open"],
+            cwd=REPOSITORY, env={**self.environment, "CODEX_SANDBOX_NETWORK_DISABLED": "1"}, text=True,
+            capture_output=True, timeout=PROCESS_WAIT_SECONDS, check=False,
+        )
+        self.assertEqual((result.returncode, result.stdout), (1, ""))
+        self.assertIn("outside the sandbox", result.stderr)
+        self.assertNotIn("not set up", result.stderr)
 
     def test_unavailable_open_command_reports_failure_without_success_url(self):
         self.application.mkdir(parents=True)

@@ -17,8 +17,9 @@ from typing import Any
 
 from .command_timings import COMMAND_COMPLETED, COMMAND_FAILED, CommandTimings, summarize_command_timings
 from .freshness import session_active
+from .plan import published_tasks
 from .sources import (DEFAULT_MILESTONE, LIST_ID, MILLISECONDS_PER_SECOND, RECENT_SESSION_WINDOW, SILENT_AFTER,
-                      TASK_STATUSES, UTC, _finite, _iso, _prompt_title, _regular_stat, append_checkpoint, parse_time)
+                      TASK_STATUSES, UTC, SourceStore, _TaskHistory, _finite, _iso, _prompt_title, _regular_stat, append_checkpoint, parse_time)
 from .usage import PERCENT_LIMIT, empty_token_usage
 
 
@@ -210,6 +211,9 @@ class _Transcript:
     plan: list = field(default_factory=list)
     plan_revision: int = 0
     pending_plans: dict = field(default_factory=dict)
+    published: list | None = None
+    published_at: datetime | None = None
+    published_histories: dict[str, _TaskHistory] = field(default_factory=dict)
     token_at: datetime | None = None
     token_usage: dict = field(default_factory=empty_token_usage)
     snapshots: deque = field(default_factory=lambda: deque(maxlen=USAGE_SNAPSHOT_LIMIT))
@@ -248,10 +252,39 @@ class _Transcript:
             plan.append(task)
         self.plan = plan
 
+    def _publish(self, documents, timestamp):
+        """Replace the Live Gantt plan, recording each task's observed transitions."""
+        previous = {document["id"]: document for document in self.published or []}
+        for document in documents:
+            identifier, status = document["id"], document["status"]
+            history = self.published_histories.setdefault(identifier, _TaskHistory())
+            before = previous.get(identifier)
+            if history.created is None:
+                history.created = timestamp
+                history._record(timestamp, "created")
+            if (before["status"] if before else "pending") != status:
+                if status == "in_progress":
+                    history.started, history.ended = history.started or timestamp, None
+                    history._record(timestamp, "started")
+                elif status == "completed":
+                    history.ended = timestamp
+                    history._record(timestamp, "completed")
+                else:
+                    history.ended = None
+                    history._record(timestamp, status)
+            progress = _object(document.get("metadata")).get("progress")
+            if _finite(progress) and progress != (_object(before.get("metadata")).get("progress") if before else None):
+                history._record(timestamp, "progress", progress)
+        self.published, self.published_at = documents, timestamp
+
     def _plan_record(self, record, payload, timestamp):
         if timestamp is None:
             return
-        if record.get("type") == "event_msg" and payload.get("type") == "plan_update":
+        if record.get("type") == "event_msg" and payload.get("type") == "item_completed":
+            documents = published_tasks(payload.get("item"))
+            if documents is not None:
+                self._publish(documents, timestamp)
+        elif record.get("type") == "event_msg" and payload.get("type") == "plan_update":
             steps = _plan_steps(payload.get("plan"))
             if steps is not None:
                 self._update_plan(steps, timestamp)
@@ -425,6 +458,7 @@ class CodexSourceStore:
 
     def __post_init__(self) -> None:
         self.root = Path(self.root).expanduser()
+        self._tasks = SourceStore(self.root)
 
     def lists(self) -> list[dict]:
         """Return selectable root and orphan sessions in source modification order."""
@@ -451,12 +485,26 @@ class CodexSourceStore:
                 sessions[source_id] = resolved
             selected = [session, *self._descendants(source_id, sessions)]
             transcripts = {item.id: self._read(item, self._transcripts, None) for item in selected}
+            transcript = transcripts[source_id]
+            agents = {item.id: self._agent(item, transcripts[item.id], now, item.id == source_id) for item in selected}
+            tasks = deepcopy(transcript.plan)
+            if transcript.published is not None:
+                tasks = self._published(session, transcript)
+                for task in tasks:
+                    assigned = [name for name in task.pop("agentIds") if name != source_id and name in agents]
+                    task["agents"] = [agents.pop(name) for name in assigned]
             return {**self._listing(session, sessions, now), "transcriptUpdatedAt": _iso(session.modified),
-                    "tasks": deepcopy(transcripts[session.id].plan), "workflows": [], "warnings": [],
-                    "agents": [self._agent(item, transcripts[item.id], now, item.id == source_id)
-                               for item in selected], "tokenUsage": dict(transcripts[source_id].token_usage),
+                    "tasks": tasks, "workflows": [], "warnings": [],
+                    "_published": transcript.published is not None,
+                    "agents": list(agents.values()), "tokenUsage": dict(transcripts[source_id].token_usage),
                     "commandTimings": summarize_command_timings(item.command_timings for item in transcripts.values()),
                     "_runtime": transcripts[source_id].runtime()}
+
+    def _published(self, session: _Identity, transcript: _Transcript) -> list[dict]:
+        directory = Path(session.project or self.root)
+        return [self._tasks.normalize_task(document, directory, transcript.published_histories.get, [],
+                                           updated=_iso(transcript.published_at))
+                for document in deepcopy(transcript.published)]
 
     def usage_snapshots(self) -> list[dict]:
         """Read bounded active transcript tails and return distinct recorded quota snapshots."""
@@ -593,7 +641,8 @@ class CodexSourceStore:
                 "prompt": "", "project": session.project, "updatedAt": _iso(session.modified),
                 "recent": now - session.modified <= RECENT_SESSION_WINDOW,
                 "active": session_active(session.modified, now), "chartable": True,
-                "taskCount": len(transcript.plan) if transcript is not None else 0,
+                "taskCount": len(transcript.plan if transcript.published is None else transcript.published)
+                if transcript is not None else 0,
                 "agentCount": len(self._descendants(session.id, sessions)), "headless": False}
 
     def _read(self, session: _Identity, cache: dict, tail_bytes: int | None) -> _Transcript:
