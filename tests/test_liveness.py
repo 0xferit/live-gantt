@@ -37,6 +37,7 @@ class LivenessTests(unittest.TestCase):
         if command[0].endswith("ps"):
             self.assertEqual(environment["TZ"], "UTC")
             self.assertEqual(environment["LC_ALL"], "C")
+            self.assertEqual(set(environment), {"PATH", "LC_ALL", "TZ"})
             output = self.signature + "\n"
         else:
             info = (self.root / "thread-writer-locks" / (SESSION + ".lock")).stat()

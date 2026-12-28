@@ -15,7 +15,7 @@ import uuid
 
 from .installation import CODEX_COMMAND_VARIABLE, CODEX_LAUNCHER_PATH, INSTALLATION_SETTINGS_FILENAME
 from .isolated import _register_runtime, runtime_registry_root
-from .liveness import PS, run_command
+from .liveness import PS, inspection_environment, run_command
 from .providers import _CodexSocket
 
 
@@ -150,7 +150,7 @@ def _ignore_termination_signals():
 
 def _process_group_running(group):
     result = run_command([PS, "-axo", "pid=,pgid=,uid=,stat="],
-                         environment={**os.environ, "LC_ALL": "C"},
+                         environment=inspection_environment(),
                          deadline=time.monotonic() + _EXIT_SECONDS)
     if result.returncode:
         raise _LauncherError("Native Codex process-group membership could not be verified")

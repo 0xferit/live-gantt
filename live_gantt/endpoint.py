@@ -17,7 +17,7 @@ import time
 import uuid
 
 from .installation import installation_directory, service_identifier, VERSION_FILENAME
-from .liveness import LSOF, PS, run_command
+from .liveness import LSOF, PS, inspection_environment, run_command
 
 
 DEFAULT_PORT = 4791
@@ -136,7 +136,7 @@ def _write_record(directory, record):
 
 
 def _command(arguments, deadline):
-    result = run_command(arguments, environment={**os.environ, "LC_ALL": "C", "TZ": "UTC"},
+    result = run_command(arguments, environment={**inspection_environment(), "TZ": "UTC"},
                          deadline=deadline)
     return result.returncode, result.stdout.decode("utf-8")
 

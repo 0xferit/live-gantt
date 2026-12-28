@@ -2,6 +2,7 @@ from datetime import datetime, timedelta, timezone
 import json
 import os
 import platform
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -87,6 +88,22 @@ class TaskCreatedHookTests(unittest.TestCase):
         for document in documents:
             with self.subTest(document=document):
                 self.assertEqual(self.run_hook(document), "")
+
+
+class HookCacheTests(unittest.TestCase):
+    def test_registered_hooks_leave_no_bytecode_in_the_plugin_directory(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            plugin = Path(temporary) / "plugin"
+            for name in ("hooks", "live_gantt"):
+                shutil.copytree(REPOSITORY / name, plugin / name, ignore=shutil.ignore_patterns("__pycache__"))
+            environment = {**os.environ, "HOME": temporary, "XDG_DATA_HOME": temporary}
+            environment.pop("PYTHONDONTWRITEBYTECODE", None)
+            for hook in ("task_created", "freshness", "session_start"):
+                with self.subTest(hook=hook):
+                    result = subprocess.run([sys.executable, str(plugin / "hooks" / f"{hook}.py")], input="{}",
+                                            text=True, capture_output=True, env=environment, check=False)
+                    self.assertEqual((result.returncode, result.stderr), (0, ""))
+            self.assertEqual(list(plugin.rglob("__pycache__")), [])
 
 
 class SessionStartHookTests(unittest.TestCase):
@@ -320,7 +337,7 @@ class FreshnessHookTests(unittest.TestCase):
 
     def test_hooks_are_registered_for_stop_prompts_and_every_tool(self):
         registration = json.loads((HOOKS / "hooks.json").read_text())["hooks"]
-        command = 'python3 -B "${CLAUDE_PLUGIN_ROOT}/hooks/freshness.py"'
+        command = 'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/freshness.py"'
         for event, matcher in (("Stop", None), ("UserPromptSubmit", None), ("PostToolUse", "*")):
             with self.subTest(event=event):
                 entries = [entry for entry in registration[event]
